@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ClaimTandem · Motor insurance lab</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <h1>
+          <svg width="41" height="32" viewBox="0 0 41 32" aria-hidden="true" fill="none" stroke-width="6">
+            <path stroke="#007566" d="M0 5H13Q18 5 21 11T29 17H41" />
+            <path stroke="#BD4A20" d="M0 15H10Q15 15 18 21T26 27H41" /></svg
+          >ClaimTandem
+        </h1>
+        <div class="actions">
+          <button type="button" id="lang" lang="zh-CN">简体中文</button
+          ><button id="download" disabled>
+            <svg
+              width="18"
+              height="18"
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <path d="M10 1V13M5 8L10 13L15 8M2 13V18H18V13" /></svg
+            ><span data-zh="下载 JSON">Save JSON</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <p class="tag" data-zh="车险实验室　/　奖惩费率制">Motor lab &nbsp;/&nbsp; Bonus–malus tariff</p>
+          <h2 data-zh="申请赔付，还是自己承担？">Claim or pay out of pocket?</h2>
+          <p data-zh="两种选择都已报案。使用历史费率和假设损失进行教学演算，不构成保险建议。">
+            Both choices assume reporting the incident. Historical rates and hypothetical losses for education
+            only.
+          </p>
+        </div>
+        <label
+          ><span data-zh="载入案例">Load example</span
+          ><select id="preset">
+            <option value="0" data-zh="均值与多数结果相反">Mean vs majority</option>
+            <option value="1" data-zh="未来没有损失">No future losses</option>
+            <option value="2" data-zh="期望成本相同">Equal expected cost</option>
+            <option value="custom" disabled data-zh="自定义">Custom</option>
+          </select></label
+        >
+      </div>
+      <div class="grid">
+        <form id="settings" class="card" novalidate>
+          <h3 data-zh="保单与损失">Policy &amp; loss</h3>
+          <p data-zh="金额用整数表示，单位自定。已付保费不计。">
+            Whole monetary units. Current premium excluded.
+          </p>
+          <div class="fields">
+            <label
+              ><span data-zh="本次损失">Current loss</span
+              ><input type="number" id="damage" min="0" max="100000" required
+            /></label>
+            <label
+              ><span data-zh="每次免赔额">Excess per loss</span
+              ><input type="number" id="excess" min="0" max="100000" required
+            /></label>
+            <label
+              ><span data-zh="基础年保费">Annual base</span
+              ><input type="number" id="base" min="40" max="40000" step="40" required /><small
+                data-zh="40 的倍数"
+                >Steps of 40</small
+              ></label
+            >
+            <label
+              ><span data-zh="保费等级">Rate class</span
+              ><input type="number" id="level" min="1" max="14" required /><small id="rate"></small
+            ></label>
+            <label
+              ><span data-zh="本年已赔次数">Claims this year</span
+              ><input type="number" id="claims" min="0" max="3" required /><small data-zh="上限为 3"
+                >Capped at 3</small
+              ></label
+            >
+            <label
+              ><span data-zh="本年剩余季度">Quarters left</span
+              ><input type="number" id="left" min="0" max="3" required /><small data-zh="本季度之后"
+                >After this quarter</small
+              ></label
+            >
+          </div>
+          <label class="range"
+            ><span data-zh="续保年数">Full renewals</span><output for="renewals" id="years"></output
+            ><input id="renewals" type="range" min="0" max="6"
+          /></label>
+          <details id="future">
+            <summary data-zh="未来每季度的损失">Future quarterly losses</summary>
+            <p data-zh="金额从零开始递增，最高 100000。权重为 1 至 1000 的整数，每季独立抽取。">
+              Start at zero, then increase up to 100,000. Integer weights from 1 to 1,000. Each quarter is
+              independent.
+            </p>
+            <div id="rows"></div>
+            <div class="actions">
+              <button id="add" type="button" data-zh="增加一行">Add row</button
+              ><button id="remove" type="button" data-zh="移除末行">Remove last</button>
+            </div>
+          </details>
+          <button id="run" type="submit" data-zh="计算两种选择　→">Compare choices →</button>
+          <p role="alert" id="error"></p>
+        </form>
+        <section id="results" hidden>
+          <div class="dark card" aria-live="polite">
+            <p class="tag" data-zh="期望成本最低的选择">Lowest expected cost</p>
+            <h3 id="decision"></h3>
+            <p id="summary"></p>
+            <div class="math">
+              <div><span data-zh="未来多付成本">Future extra cost</span><b id="penalty"></b></div>
+              <div><span data-zh="本次赔付">Payout now</span><b id="benefit"></b></div>
+              <div><span data-zh="平均成本差">Mean gap</span><b id="mean"></b></div>
+            </div>
+          </div>
+          <div class="card odds">
+            <h3 data-zh="相同损失下的成本差">Same losses, different costs</h3>
+            <p data-zh="申请赔付的总成本减去自付的总成本。未来每一季，两边都有相同的损失，各自重新决策。">
+              Claim total minus self-pay total. Both sides face the same future losses and reconsider each
+              quarter.
+            </p>
+            <div id="bars" aria-hidden="true"></div>
+            <div class="keys">
+              <div><b id="cheaper"></b><span data-zh="赔付更省">Claim costs less</span></div>
+              <div><b id="equal"></b><span data-zh="相同">Tie</span></div>
+              <div><b id="dearer"></b><span data-zh="自付更省">Self-pay costs less</span></div>
+            </div>
+            <p id="insight"></p>
+            <p id="conditional"></p>
+            <details id="points">
+              <summary data-zh="查看成本差及概率">Inspect cost gaps</summary>
+              <div id="list"></div>
+            </details>
+          </div>
+        </section>
+      </div>
+      <div id="more" hidden>
+        <section class="card replay">
+          <div class="split">
+            <div>
+              <h3 data-zh="逐季重放">Replay a shared path</h3>
+              <p
+                data-zh="先固定本次选择。更改任一未来损失，查看两边如何应对。此处编辑仅供演示，不影响概率或下载结果。"
+              >
+                Hold today's choices fixed. Change a future loss to see how each side responds. Edits here
+                affect only the replay. The probabilities and download stay unchanged.
+              </p>
+            </div>
+            <label
+              ><span data-zh="选择路径">Loss path</span
+              ><select id="path">
+                <option value="mode" data-zh="最常见成本差的示例">Most common gap example</option>
+                <option value="low" data-zh="最小成本差">Lowest gap</option>
+                <option value="median" data-zh="中位数">Median gap</option>
+                <option value="tail" data-zh="第 95 百分位">95th percentile</option>
+                <option value="selected" disabled data-zh="指定成本差">Selected gap</option>
+                <option value="high" data-zh="最大成本差">Highest gap</option>
+                <option value="custom" disabled data-zh="自定义">Custom</option>
+              </select></label
+            >
+          </div>
+          <label class="explore"
+            ><span data-zh="按成本差从低到高选择示例">Explore examples by gap, lowest to highest</span>
+            <input type="range" id="gap" min="0" step="1" />
+          </label>
+          <p class="total" aria-live="polite">
+            <span data-zh="最终成本差">Final gap</span> <strong id="delta"></strong> ·
+            <span data-zh="得到该差额的概率">Probability of this gap</span> <strong id="mass"></strong>
+          </p>
+          <div id="trail" aria-hidden="true"></div>
+          <p class="legend" data-zh="逐季累计成本差。中线上方表示申请赔付更贵，下方表示更省。">
+            Cumulative gap by quarter. Above the line, claiming costs more. Below it, claiming costs less.
+          </p>
+          <div class="scroll" tabindex="0" role="region" aria-label="Quarterly replay" id="ledger">
+            <table>
+              <thead>
+                <tr>
+                  <th data-zh="季度">Period</th>
+                  <th data-zh="损失">Loss</th>
+                  <th data-zh="本次自付">Pay today</th>
+                  <th data-zh="本次申请赔付">Claim today</th>
+                  <th data-zh="成本差">Gap</th>
+                </tr>
+              </thead>
+              <tbody id="trace"></tbody>
+            </table>
+          </div>
+          <p data-zh="第 0 年是今年。两列各显示累计成本、当季保费等级和当季选择。首季计入续保费。">
+            Year 0 is this year. Each side shows cumulative cost, rate class and action in that quarter.
+            Renewal premiums enter in Q1.
+          </p>
+        </section>
+        <div class="duo">
+          <section class="card">
+            <h3 data-zh="续保年数的影响">How far ahead?</h3>
+            <p data-zh="切换年数，查看赔付带来的平均成本差。">
+              Choose a horizon to explore its mean cost gap.
+            </p>
+            <div id="curve"></div>
+          </section>
+          <section class="card">
+            <h3 data-zh="策略的期望总成本">Expected policy costs</h3>
+            <p data-zh="下列策略从本次损失开始应用。金额不折现。">
+              Each rule applies from today. No discounting.
+            </p>
+            <dl>
+              <dt data-zh="每季自适应">Adaptive</dt>
+              <dd id="best"></dd>
+              <dt data-zh="有赔付就申请">Any positive payout</dt>
+              <dd id="always"></dd>
+              <dt data-zh="只考虑下次续保">Next renewal only</dt>
+              <dd id="myopic"></dd>
+            </dl>
+            <p
+              data-zh="自适应策略每季选择期望总成本最低的一项，平局自付。短视策略只在赔付高于下次保费增量时申请，假设续保前没有后续赔付。"
+            >
+              Adaptive choices minimise expected cost, paying out of pocket on ties. The last rule claims only
+              above the next premium increase, assuming no other claims before renewal.
+            </p>
+          </section>
+        </div>
+      </div>
+    </main>
+    <footer class="wrap">
+      <details>
+        <summary data-zh="历史费率表及模型假设">Historical tariff and assumptions</summary>
+        <p
+          data-zh="采用 Dellaert 等人（1993）第 226 页表 1 的数据。每年的赔付次数决定下一年的等级。下一年保费等于基础年保费乘以新等级的费率。"
+        >
+          Rates from Dellaert et al. (1993), Table 1, p. 226. This year's reimbursed claims determine next
+          year's class. Multiply the base by its rate to get the renewal premium.
+        </p>
+        <div class="scroll" tabindex="0" role="region" id="tariff" aria-label="Tariff">
+          <table>
+            <thead>
+              <tr>
+                <th data-zh="等级">Class</th>
+                <th data-zh="费率">Rate</th>
+                <th>0</th>
+                <th>1</th>
+                <th>2</th>
+                <th>3+</th>
+              </tr>
+            </thead>
+            <tbody id="rates"></tbody>
+          </table>
+        </div>
+        <p
+          data-zh="仅考虑可选择申请赔付的自身车损。模型假设损失超出免赔额的部分全额赔付，续保期结束后没有额外成本。请遵守报案义务和实际保单条款。"
+        >
+          Optional own-damage reimbursement only. The model covers the full amount above the excess and ends
+          with no further costs. Follow reporting obligations and actual policy terms.
+        </p>
+      </details>
+    </footer>
+  </body>
+</html>
