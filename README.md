@@ -1,5 +1,7 @@
 # ClaimTandem
 
+[Open the interactive lab · 在线体验](https://loaff123.github.io/claimtandem/)
+
 In this teaching example, taking a payout of 910 has a 63.47% chance of costing less than paying for the repair yourself. Yet it raises expected cost by 180.68 over five renewals. When claiming saves money, the average saving is 13.65. When it costs more, the average increase is 523.27.
 
 Explore how a motor insurance tariff changes future premiums after optional reimbursement for damage to your own vehicle. Compare both choices against **the same future losses**. In each subsequent quarter, each side can make a different decision based on what has happened so far.
